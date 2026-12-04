@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tic-Tac-Toe — Noughts & Crosses</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tone.js for procedural sound effects -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Google Fonts: Inter & Plus Jakarta Sans -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --bg-gradient-start: #0f172a;
+            --bg-gradient-end: #1e1b4b;
+            --card-bg: rgba(30, 41, 59, 0.7);
+            --card-border: rgba(255, 255, 255, 0.1);
+            --cell-bg: rgba(15, 23, 42, 0.65);
+            --cell-hover: rgba(51, 65, 85, 0.55);
+            --x-color: #38bdf8;
+            --x-glow: rgba(56, 189, 248, 0.45);
+            --o-color: #fb7185;
+            --o-glow: rgba(251, 113, 133, 0.45);
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(circle at top left, #1e1b4b, #0f172a 55%, #020617 100%);
+            min-height: 100vh;
+            color: #f8fafc;
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        h1, .brand-font {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+
+        /* Glassmorphism Card */
+        .glass-panel {
+            background: var(--card-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--card-border);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+
+        /* Game Cell Styling */
+        .board-cell {
+            background: var(--cell-bg);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            transition: all 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+            position: relative;
+            aspect-ratio: 1 / 1;
+        }
+
+        .board-cell:not(.occupied):not(.game-ended):hover {
+            background: var(--cell-hover);
+            transform: translateY(-2px);
+            border-color: rgba(255, 255, 255, 0.18);
+            box-shadow: 0 10px 20px -5px rgba(0, 0, 0, 0.3);
+        }
+
+        .board-cell:not(.occupied):not(.game-ended):active {
+            transform: scale(0.95);
+        }
+
+        /* Winning Cell Highlight */
+        .board-cell.win-x {
+            background: rgba(56, 189, 248, 0.16);
+            border-color: rgba(56, 189, 248, 0.6);
+            box-shadow: 0 0 25px rgba(56, 189, 248, 0.25);
+        }
+
+        .board-cell.win-o {
+            background: rgba(251, 113, 133, 0.16);
+            border-color: rgba(251, 113, 133, 0.6);
+            box-shadow: 0 0 25px rgba(251, 113, 133, 0.25);
+        }
+
+        /* SVG Stroke Animations for X and O */
+        .mark-svg {
+            width: 58%;
+            height: 58%;
+            overflow: visible;
+        }
+
+        .x-line {
+            stroke: var(--x-color);
+            stroke-width: 11;
+            stroke-linecap: round;
+            stroke-dasharray: 100;
+            stroke-dashoffset: 100;
+            filter: drop-shadow(0 0 8px var(--x-glow));
+            animation: drawMark 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        .x-line-2 {
+            animation-delay: 0.09s;
+        }
+
+        .o-circle {
+            stroke: var(--o-color);
+            stroke-width: 11;
+            stroke-linecap: round;
+            fill: none;
+            stroke-dasharray: 240;
+            stroke-dashoffset: 240;
+            filter: drop-shadow(0 0 8px var(--o-glow));
+            animation: drawMark 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        @keyframes drawMark {
+            to {
+                stroke-dashoffset: 0;
+            }
+        }
+
+        /* Winning Strike Line Overlay */
+        #winning-line {
+            stroke-linecap: round;
+            stroke-width: 8;
+            stroke-dasharray: 400;
+            stroke-dashoffset: 400;
+            transition: stroke-dashoffset 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        #winning-line.active {
+            stroke-dashoffset: 0;
+        }
+
+        /* Custom Button Styling */
+        .btn-primary {
+            background: linear-gradient(135deg, #38bdf8 0%, #6366f1 100%);
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 15px rgba(56, 189, 248, 0.3);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 20px rgba(99, 102, 241, 0.45);
+            filter: brightness(1.06);
+        }
+
+        .btn-primary:active {
+            transform: translateY(1px);
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.07);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            transition: all 0.2s ease;
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.13);
+            border-color: rgba(255, 255, 255, 0.22);
+        }
+
+        /* Subtle Pulse for Turn Indicator */
+        @keyframes softPulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+        .pulse-status {
+            animation: softPulse 2s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center p-4 sm:p-6">
+
+    <!-- Main Container -->
+    <main class="w-full max-w-md mx-auto flex flex-col gap-5">
+        
+        <!-- Header & Sound Toggle -->
+        <header class="flex items-center justify-between px-1">
+            <div>
+                <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight bg-gradient-to-r from-sky-400 via-indigo-300 to-rose-400 bg-clip-text text-transparent">
+                    Tic-Tac-Toe
+                </h1>
+                <p class="text-xs sm:text-sm text-slate-400 font-medium">Noughts & Crosses</p>
+            </div>
+
+            <!-- Sound Mute/Unmute Button -->
+            <button id="sound-toggle" aria-label="Toggle Sound" title="Toggle Sound"
+                class="btn-secondary p-2.5 rounded-xl text-slate-300 hover:text-white flex items-center justify-center">
+                <!-- Volume On Icon -->
+                <svg id="icon-sound-on" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+                </svg>
+                <!-- Volume Off Icon (Hidden by default) -->
+                <svg id="icon-sound-off" class="w-5 h-5 hidden text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/>
+                </svg>
+            </button>
+        </header>
+
+        <!-- Game Settings Panel: Mode & Difficulty -->
+        <section class="glass-panel rounded-2xl p-3 flex flex-col gap-2.5">
+            <!-- Mode Selector Tabs -->
+            <div class="grid grid-cols-2 gap-1.5 bg-slate-950/60 p-1 rounded-xl border border-white/5">
+                <button id="mode-pva" class="py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-indigo-600 text-white shadow-md">
+                    Player vs AI
+                </button>
+                <button id="mode-pvp" class="py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-400 hover:text-white">
+                    Player vs Player
+                </button>
+            </div>
+
+            <!-- AI Difficulty Bar (Visible only in AI mode) -->
+            <div id="ai-difficulty-bar" class="flex items-center justify-between px-1 pt-0.5">
+                <span class="text-xs font-medium text-slate-400">AI Difficulty:</span>
+                <div class="flex gap-1.5">
+                    <button data-diff="easy" class="diff-btn px-2.5 py-1 rounded-lg text-xs font-medium text-slate-400 hover:text-white transition">
+                        Easy
+                    </button>
+                    <button data-diff="medium" class="diff-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-700/80 text-sky-300 border border-sky-400/30 transition">
+                        Medium
+                    </button>
+                    <button data-diff="unbeatable" class="diff-btn px-2.5 py-1 rounded-lg text-xs font-medium text-slate-400 hover:text-white transition">
+                        Hard
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Scoreboard -->
+        <section aria-label="Scoreboard" class="grid grid-cols-3 gap-3">
+            <!-- Player X Score -->
+            <div id="score-card-x" class="glass-panel rounded-2xl p-3 text-center transition-all border-b-2 border-b-sky-400">
+                <div class="flex items-center justify-center gap-1.5 text-xs font-bold uppercase tracking-wider text-sky-400">
+                    <span>Player X</span>
+                </div>
+                <div id="score-x" class="text-2xl sm:text-3xl font-extrabold mt-0.5 text-white">0</div>
+                <div id="label-x-sub" class="text-[11px] text-slate-400 truncate">You</div>
+            </div>
+
+            <!-- Ties Score -->
+            <div class="glass-panel rounded-2xl p-3 text-center border-b-2 border-b-slate-500">
+                <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Draws</div>
+                <div id="score-ties" class="text-2xl sm:text-3xl font-extrabold mt-0.5 text-slate-200">0</div>
+                <div class="text-[11px] text-slate-500">Tied Games</div>
+            </div>
+
+            <!-- Player O Score -->
+            <div id="score-card-o" class="glass-panel rounded-2xl p-3 text-center transition-all border-b-2 border-b-rose-400">
+                <div class="flex items-center justify-center gap-1.5 text-xs font-bold uppercase tracking-wider text-rose-400">
+                    <span>Player O</span>
+                </div>
+                <div id="score-o" class="text-2xl sm:text-3xl font-extrabold mt-0.5 text-white">0</div>
+                <div id="label-o-sub" class="text-[11px] text-slate-400 truncate">AI Bot</div>
+            </div>
+        </section>
+
+        <!-- Turn & Game Status Banner -->
+        <div class="glass-panel rounded-2xl py-3 px-4 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <span id="status-dot" class="w-2.5 h-2.5 rounded-full bg-sky-400 shadow-[0_0_10px_#38bdf8]"></span>
+                <span id="status-text" class="text-sm sm:text-base font-semibold text-slate-100">
+                    Player X's Turn
+                </span>
+            </div>
+            <span id="round-badge" class="text-xs font-medium px-2.5 py-1 rounded-full bg-white/5 text-slate-400 border border-white/10">
+                Round 1
+            </span>
+        </div>
+
+        <!-- 3x3 Game Board Wrapper -->
+        <section class="glass-panel rounded-3xl p-4 sm:p-5 relative">
+            <div id="board" class="grid grid-cols-3 gap-3 sm:gap-3.5 relative">
+                <!-- 9 Cells generated dynamically via JS -->
+            </div>
+
+            <!-- SVG Overlay for Winning Strike-Through Line -->
+            <svg id="win-overlay" viewBox="0 0 300 300" class="absolute inset-0 w-full h-full pointer-events-none p-4 sm:p-5">
+                <line id="winning-line" x1="0" y1="0" x2="0" y2="0" stroke="#38bdf8" />
+            </svg>
+        </section>
+
+        <!-- Action Controls -->
+        <footer class="grid grid-cols-2 gap-3">
+            <button id="btn-new-game" class="btn-primary py-3 px-4 rounded-2xl font-bold text-sm sm:text-base text-white flex items-center justify-center gap-2 cursor-pointer">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                </svg>
+                <span>New Game</span>
+            </button>
+
+            <button id="btn-reset-scores" class="btn-secondary py-3 px-4 rounded-2xl font-semibold text-sm sm:text-base text-slate-300 hover:text-white flex items-center justify-center gap-2 cursor-pointer">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                </svg>
+                <span>Reset Scores</span>
+            </button>
+        </footer>
+
+    </main>
+
+    <script>
+        /**
+         * Tic-Tac-Toe (Noughts and Crosses) Game Controller
+         * Features:
+         * - Player vs AI (Easy, Medium, Hard/Minimax) & Player vs Player modes
+         * - Scoreboard persistence in memory with round counter
+         * - Animated SVG marks & dynamic winning line overlay
+         * - Procedural Web Audio sound effects via Tone.js
+         */
+
+        // --- Game State ---
+        const state = {
+            board: Array(9).fill(null),
+            currentPlayer: 'X',
+            gameMode: 'pva', // 'pva' (Player vs AI) or 'pvp' (Player vs Player)
+            aiDifficulty: 'medium', // 'easy', 'medium', 'unbeatable'
+            isGameActive: true,
+            isAiThinking: false,
+            scores: { X: 0, O: 0, ties: 0 },
+            round: 1,
+            soundEnabled: true
+        };
+
+        // Winning index combinations and their corresponding SVG coordinates (on a 300x300 grid)
+        const WIN_PATTERNS = [
+            { indices: [0, 1, 2], coords: { x1: 22, y1: 50,  x2: 278, y2: 50 } },  // Top Row
+            { indices: [3, 4, 5], coords: { x1: 22, y1: 150, x2: 278, y2: 150 } }, // Middle Row
+            { indices: [6, 7, 8], coords: { x1: 22, y1: 250, x2: 278, y2: 250 } }, // Bottom Row
+            { indices: [0, 3, 6], coords: { x1: 50, y1: 22,  x2: 50,  y2: 278 } }, // Left Column
+            { indices: [1, 4, 7], coords: { x1: 150, y1: 22, x2: 150, y2: 278 } }, // Center Column
+            { indices: [2, 5, 8], coords: { x1: 250, y1: 22, x2: 250, y2: 278 } }, // Right Column
+            { indices: [0, 4, 8], coords: { x1: 28, y1: 28,  x2: 272, y2: 272 } }, // Main Diagonal
+            { indices: [2, 4, 6], coords: { x1: 272, y1: 28, x2: 28,  y2: 272 } }  // Anti-Diagonal
+        ];
+
+        // --- DOM Elements ---
+        const boardEl = document.getElementById('board');
+        const statusTextEl = document.getElementById('status-text');
+        const statusDotEl = document.getElementById('status-dot');
+        const roundBadgeEl = document.getElementById('round-badge');
+        const winningLineEl = document.getElementById('winning-line');
+        
+        const scoreXEl = document.getElementById('score-x');
+        const scoreOEl = document.getElementById('score-o');
+        const scoreTiesEl = document.getElementById('score-ties');
+        const labelXSubEl = document.getElementById('label-x-sub');
+        const labelOSubEl = document.getElementById('label-o-sub');
+        const scoreCardXEl = document.getElementById('score-card-x');
+        const scoreCardOEl = document.getElementById('score-card-o');
+
+        const modePvaBtn = document.getElementById('mode-pva');
+        const modePvpBtn = document.getElementById('mode-pvp');
+        const aiDifficultyBar = document.getElementById('ai-difficulty-bar');
+        const diffButtons = document.querySelectorAll('.diff-btn');
+        
+        const newGameBtn = document.getElementById('btn-new-game');
+        const resetScoresBtn = document.getElementById('btn-reset-scores');
+        const soundToggleBtn = document.getElementById('sound-toggle');
+        const iconSoundOn = document.getElementById('icon-sound-on');
+        const iconSoundOff = document.getElementById('icon-sound-off');
+
+        // --- Procedural Sound Effects (Tone.js) ---
+        let synth = null;
+        function initAudio() {
+            if (!synth && typeof Tone !== 'undefined') {
+                synth = new Tone.PolySynth(Tone.Synth, {
+                    oscillator: { type: 'sine' },
+                    envelope: { attack: 0.01, decay: 0.15, sustain: 0.05, release: 0.3 }
+                }).toDestination();
+                synth.volume.value = -10;
+            }
+        }
+
+        function playSound(type) {
+            if (!state.soundEnabled) return;
+            try {
+                if (Tone.context.state !== 'running') {
+                    Tone.start();
+                }
+                initAudio();
+                if (!synth) return;
+
+                const now = Tone.now();
+                if (type === 'X') {
+                    synth.triggerAttackRelease('E5', '16n', now);
+                } else if (type === 'O') {
+                    synth.triggerAttackRelease('C5', '16n', now);
+                } else if (type === 'win') {
+                    synth.triggerAttackRelease('C5', '16n', now);
+                    synth.triggerAttackRelease('E5', '16n', now + 0.09);
+                    synth.triggerAttackRelease('G5', '8n', now + 0.18);
+                } else if (type === 'draw') {
+                    synth.triggerAttackRelease('D4', '16n', now);
+                    synth.triggerAttackRelease('C4', '8n', now + 0.12);
+                } else if (type === 'reset') {
+                    synth.triggerAttackRelease('A4', '32n', now);
+                }
+            } catch (e) {
+                // Fail silently if audio context is blocked
+            }
+        }
+
+        // --- SVG Generators for X and O ---
+        function createMarkSVG(player) {
+            if (player === 'X') {
+                return `
+                    <svg class="mark-svg" viewBox="0 0 100 100" aria-label="X">
+                        <line class="x-line" x1="20" y1="20" x2="80" y2="80" />
+                        <line class="x-line x-line-2" x1="80" y1="20" x2="20" y2="80" />
+                    </svg>
+                `;
+            } else {
+                return `
+                    <svg class="mark-svg" viewBox="0 0 100 100" aria-label="O">
+                        <circle class="o-circle" cx="50" cy="50" r="34" />
+                    </svg>
+                `;
+            }
+        }
+
+        // --- Initialize & Render Board ---
+        function buildBoardUI() {
+            boardEl.innerHTML = '';
+            for (let i = 0; i < 9; i++) {
+                const cell = document.createElement('button');
+                cell.type = 'button';
+                cell.className = 'board-cell rounded-2xl flex items-center justify-center cursor-pointer focus:outline-none focus:ring-2 focus:ring-sky-400/50';
+                cell.dataset.index = i;
+                cell.setAttribute('aria-label', `Row ${Math.floor(i / 3) + 1}, Column ${(i % 3) + 1}`);
+                cell.addEventListener('click', () => handleCellClick(i));
+                boardEl.appendChild(cell);
+            }
+        }
+
+        // --- Core Game Logic ---
+        function handleCellClick(index) {
+            // Ignore clicks if cell is occupied, game ended, or AI is currently moving
+            if (!state.isGameActive || state.isAiThinking || state.board[index] !== null) {
+                return;
+            }
+
+            makeMove(index, state.currentPlayer);
+
+            // Trigger AI turn if active and in Player vs AI mode
+            if (state.isGameActive && state.gameMode === 'pva' && state.currentPlayer === 'O') {
+                state.isAiThinking = true;
+                updateStatusUI();
+                setTimeout(() => {
+                    const aiIndex = computeAiMove();
+                    state.isAiThinking = false;
+                    if (aiIndex !== null && state.isGameActive) {
+                        makeMove(aiIndex, 'O');
+                    }
+                }, 420); // Natural feeling response delay
+            }
+        }
+
+        function makeMove(index, player) {
+            state.board[index] = player;
+            playSound(player);
+
+            // Render mark in DOM
+            const cellEl = boardEl.children[index];
+            cellEl.innerHTML = createMarkSVG(player);
+            cellEl.classList.add('occupied');
+            cellEl.setAttribute('aria-label', `Cell ${index + 1}, occupied by ${player}`);
+
+            // Check for Win or Draw
+            const winResult = checkWinner(state.board);
+            if (winResult) {
+                endGame(winResult.winner, winResult.pattern);
+                return;
+            }
+
+            if (!state.board.includes(null)) {
+                endGame('draw', null);
+                return;
+            }
+
+            // Switch Turn
+            state.currentPlayer = state.currentPlayer === 'X' ? 'O' : 'X';
+            updateStatusUI();
+        }
+
+        function checkWinner(boardState) {
+            for (const pattern of WIN_PATTERNS) {
+                const [a, b, c] = pattern.indices;
+                if (boardState[a] && boardState[a] === boardState[b] && boardState[a] === boardState[c]) {
+                    return { winner: boardState[a], pattern };
+                }
+            }
+            return null;
+        }
+
+        function endGame(result, pattern) {
+            state.isGameActive = false;
+
+            // Lock remaining cells visually
+            Array.from(boardEl.children).forEach(cell => cell.classList.add('game-ended'));
+
+            if (result === 'draw') {
+                state.scores.ties++;
+                playSound('draw');
+                statusTextEl.textContent = "It's a Draw!";
+                statusDotEl.className = 'w-2.5 h-2.5 rounded-full bg-slate-400';
+            } else {
+                state.scores[result]++;
+                playSound('win');
+
+                // Highlight winning cells
+                pattern.indices.forEach(idx => {
+                    boardEl.children[idx].classList.add(result === 'X' ? 'win-x' : 'win-o');
+                });
+
+                // Draw SVG strike-through line
+                const { x1, y1, x2, y2 } = pattern.coords;
+                winningLineEl.setAttribute('x1', x1);
+                winningLineEl.setAttribute('y1', y1);
+                winningLineEl.setAttribute('x2', x2);
+                winningLineEl.setAttribute('y2', y2);
+                winningLineEl.setAttribute('stroke', result === 'X' ? '#38bdf8' : '#fb7185');
+                winningLineEl.classList.add('active');
+
+                if (state.gameMode === 'pva') {
+                    statusTextEl.textContent = result === 'X' ? 'You Win! 🎉' : 'AI Wins!';
+                } else {
+                    statusTextEl.textContent = `Player ${result} Wins! 🎉`;
+                }
+
+                statusDotEl.className = result === 'X'
+                    ? 'w-2.5 h-2.5 rounded-full bg-sky-400 shadow-[0_0_12px_#38bdf8]'
+                    : 'w-2.5 h-2.5 rounded-full bg-rose-400 shadow-[0_0_12px_#fb7185]';
+            }
+
+            updateScoreboardUI();
+        }
+
+        // --- AI Opponent Logic (Easy, Medium, Unbeatable Minimax) ---
+        function computeAiMove() {
+            const available = state.board
+                .map((val, idx) => (val === null ? idx : null))
+                .filter(val => val !== null);
+
+            if (available.length === 0) return null;
+
+            // Easy: Purely random valid cell
+            if (state.aiDifficulty === 'easy') {
+                return available[Math.floor(Math.random() * available.length)];
+            }
+
+            // Medium: 55% optimal minimax, 45% random move
+            if (state.aiDifficulty === 'medium') {
+                if (Math.random() < 0.45) {
+                    return available[Math.floor(Math.random() * available.length)];
+                }
+            }
+
+            // Hard (Unbeatable): Full Minimax Algorithm
+            let bestScore = -Infinity;
+            let bestMove = available[0];
+
+            for (const index of available) {
+                state.board[index] = 'O';
+                const score = minimax(state.board, 0, false);
+                state.board[index] = null;
+
+                if (score > bestScore) {
+                    bestScore = score;
+                    bestMove = index;
+                }
+            }
+            return bestMove;
+        }
+
+        function minimax(boardState, depth, isMaximizing) {
+            const outcome = checkWinner(boardState);
+            if (outcome) {
+                return outcome.winner === 'O' ? 10 - depth : depth - 10;
+            }
+            if (!boardState.includes(null)) {
+                return 0;
+            }
+
+            if (isMaximizing) {
+                let bestScore = -Infinity;
+                for (let i = 0; i < 9; i++) {
+                    if (boardState[i] === null) {
+                        boardState[i] = 'O';
+                        const score = minimax(boardState, depth + 1, false);
+                        boardState[i] = null;
+                        bestScore = Math.max(score, bestScore);
+                    }
+                }
+                return bestScore;
+            } else {
+                let bestScore = Infinity;
+                for (let i = 0; i < 9; i++) {
+                    if (boardState[i] === null) {
+                        boardState[i] = 'X';
+                        const score = minimax(boardState, depth + 1, true);
+                        boardState[i] = null;
+                        bestScore = Math.min(score, bestScore);
+                    }
+                }
+                return bestScore;
+            }
+        }
+
+        // --- UI Updaters ---
+        function updateStatusUI() {
+            if (!state.isGameActive) return;
+
+            if (state.isAiThinking) {
+                statusTextEl.textContent = 'AI is thinking...';
+                statusTextEl.classList.add('pulse-status');
+                statusDotEl.className = 'w-2.5 h-2.5 rounded-full bg-rose-400 animate-ping';
+                return;
+            }
+
+            statusTextEl.classList.remove('pulse-status');
+
+            if (state.currentPlayer === 'X') {
+                statusTextEl.textContent = state.gameMode === 'pva' ? 'Your Turn (X)' : "Player X's Turn";
+                statusDotEl.className = 'w-2.5 h-2.5 rounded-full bg-sky-400 shadow-[0_0_10px_#38bdf8]';
+                scoreCardXEl.classList.add('ring-2', 'ring-sky-400/50');
+                scoreCardOEl.classList.remove('ring-2', 'ring-rose-400/50');
+            } else {
+                statusTextEl.textContent = "Player O's Turn";
+                statusDotEl.className = 'w-2.5 h-2.5 rounded-full bg-rose-400 shadow-[0_0_10px_#fb7185]';
+                scoreCardOEl.classList.add('ring-2', 'ring-rose-400/50');
+                scoreCardXEl.classList.remove('ring-2', 'ring-sky-400/50');
+            }
+        }
+
+        function updateScoreboardUI() {
+            scoreXEl.textContent = state.scores.X;
+            scoreOEl.textContent = state.scores.O;
+            scoreTiesEl.textContent = state.scores.ties;
+            roundBadgeEl.textContent = `Round ${state.round}`;
+
+            if (state.gameMode === 'pva') {
+                labelXSubEl.textContent = 'You';
+                labelOSubEl.textContent = `AI (${state.aiDifficulty.charAt(0).toUpperCase() + state.aiDifficulty.slice(1)})`;
+            } else {
+                labelXSubEl.textContent = 'Player 1';
+                labelOSubEl.textContent = 'Player 2';
+            }
+        }
+
+        function startNewRound(incrementRound = true) {
+            if (incrementRound && !state.isGameActive) {
+                state.round++;
+            }
+            state.board = Array(9).fill(null);
+            state.currentPlayer = 'X';
+            state.isGameActive = true;
+            state.isAiThinking = false;
+
+            winningLineEl.classList.remove('active');
+            buildBoardUI();
+            updateStatusUI();
+            updateScoreboardUI();
+            playSound('reset');
+        }
+
+        function resetAllScores() {
+            state.scores = { X: 0, O: 0, ties: 0 };
+            state.round = 1;
+            startNewRound(false);
+        }
+
+        // --- Event Listeners ---
+        modePvaBtn.addEventListener('click', () => {
+            if (state.gameMode === 'pva') return;
+            state.gameMode = 'pva';
+            modePvaBtn.className = 'py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-indigo-600 text-white shadow-md';
+            modePvpBtn.className = 'py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-400 hover:text-white';
+            aiDifficultyBar.classList.remove('hidden');
+            resetAllScores();
+        });
+
+        modePvpBtn.addEventListener('click', () => {
+            if (state.gameMode === 'pvp') return;
+            state.gameMode = 'pvp';
+            modePvpBtn.className = 'py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-indigo-600 text-white shadow-md';
+            modePvaBtn.className = 'py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-400 hover:text-white';
+            aiDifficultyBar.classList.add('hidden');
+            resetAllScores();
+        });
+
+        diffButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.aiDifficulty = btn.dataset.diff;
+                diffButtons.forEach(b => {
+                    b.className = 'diff-btn px-2.5 py-1 rounded-lg text-xs font-medium text-slate-400 hover:text-white transition';
+                });
+                btn.className = 'diff-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-700/80 text-sky-300 border border-sky-400/30 transition';
+                startNewRound(false);
+            });
+        });
+
+        newGameBtn.addEventListener('click', () => startNewRound(true));
+        resetScoresBtn.addEventListener('click', resetAllScores);
+
+        soundToggleBtn.addEventListener('click', () => {
+            state.soundEnabled = !state.soundEnabled;
+            iconSoundOn.classList.toggle('hidden', !state.soundEnabled);
+            iconSoundOff.classList.toggle('hidden', state.soundEnabled);
+            if (state.soundEnabled) playSound('reset');
+        });
+
+        // --- Boot Game on Load ---
+        window.addEventListener('DOMContentLoaded', () => {
+            buildBoardUI();
+            updateStatusUI();
+            updateScoreboardUI();
+        });
+    </script>
+</body>
+</html>
